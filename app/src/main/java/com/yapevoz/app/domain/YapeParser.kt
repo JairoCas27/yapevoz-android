@@ -235,11 +235,11 @@ object YapeParser {
             " "
         )
 
-        value = value.replace(Regex("""[^\p{L}\p{M}\s.'’\-]"""), " ")
-        value = value.replace(TRAILING_NOISE, "")
-        value = value.replace(LEADING_NOISE, "")
-        value = value.replace(Regex("""\s+"""), " ").trim()
+        value = value.replace(Regex("""[^\p{L}\p{M}\s.'’\-]"""), " ").trim()
+        value = LEADING_NOISE.replace(value, "")
         value = LEADING_CLAUSE.replace(value, "").trim()
+        value = value.replace(TRAILING_NOISE, "")
+        value = value.replace(Regex("""\s+"""), " ").trim()
         value = value.trim('.', ',', ';', ':', '-', '\'', '’')
 
         if (value.length !in 2..45) return null
