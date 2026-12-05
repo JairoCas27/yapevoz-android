@@ -33,9 +33,18 @@ datos a ningún servidor.
 
 ---
 
+## Descarga
+
+Descarga el APK desde la última release:
+
+**[Descargar YapeVoz.apk](https://github.com/JairoCas27/yapevoz-android/releases/latest/download/YapeVoz.apk)**
+
+También puedes ver todas las versiones en
+[Releases](https://github.com/JairoCas27/yapevoz-android/releases).
+
 ## Instalación
 
-1. Copia el APK `app-debug.apk` al teléfono e instálalo (debes permitir “Instalar apps
+1. Descarga `YapeVoz.apk`, cópialo al teléfono e instálalo (debes permitir “Instalar apps
    desconocidas” para la app de archivos o el navegador que uses).
 2. Abre **YapeVoz**.
 3. Pulsa **Activar acceso** y habilita **YapeVoz** en la lista de acceso a notificaciones.
