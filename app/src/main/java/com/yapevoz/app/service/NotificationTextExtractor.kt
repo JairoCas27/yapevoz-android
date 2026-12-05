@@ -1,10 +1,13 @@
 package com.yapevoz.app.service
 
 import android.app.Notification
+import android.content.Context
 import android.os.Bundle
 import android.service.notification.StatusBarNotification
 import android.util.Log
 import com.yapevoz.app.AppConfig
+import org.json.JSONArray
+import org.json.JSONObject
 
 object NotificationTextExtractor {
 
@@ -57,14 +60,22 @@ object NotificationTextExtractor {
 
 object NotificationDeduplicator {
 
-    private const val MAX_KEYS = 150
-    private const val PRUNE_AFTER_MS = 120_000L
+    private const val PREFS_NAME = "yapevoz_dedupe"
+    private const val KEY_SEEN = "seen_v1"
+    private const val MAX_KEYS = 400
+    private const val PRUNE_AFTER_MS = 15 * 60 * 1000L
 
-    private val seen = LinkedHashMap<String, Long>()
-
+    /**
+     * Guarda las huellas en disco para que un reinicio del servicio no vuelva a
+     * anunciar pagos que ya se avisaron. La ventana es amplia a propósito: la
+     * huella identifica la notificación exacta, no solo el nombre y el monto.
+     */
     @Synchronized
-    fun isDuplicate(key: String, windowMs: Long): Boolean {
+    fun isDuplicate(context: Context, key: String, windowMs: Long): Boolean {
+        val prefs = context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val now = System.currentTimeMillis()
+        val seen = load(prefs)
 
         val iterator = seen.entries.iterator()
         while (iterator.hasNext()) {
@@ -76,14 +87,53 @@ object NotificationDeduplicator {
 
         val previous = seen[key]
         if (previous != null && now - previous < windowMs) {
+            save(prefs, seen)
             return true
         }
 
         seen[key] = now
         while (seen.size > MAX_KEYS) {
-            val oldest = seen.entries.firstOrNull() ?: break
+            val oldest = seen.entries.minByOrNull { it.value } ?: break
             seen.remove(oldest.key)
         }
+        save(prefs, seen)
         return false
+    }
+
+    private fun load(prefs: android.content.SharedPreferences): LinkedHashMap<String, Long> {
+        val result = LinkedHashMap<String, Long>()
+        val raw = prefs.getString(KEY_SEEN, null) ?: return result
+        return try {
+            val array = JSONArray(raw)
+            for (index in 0 until array.length()) {
+                val item = array.optJSONObject(index) ?: continue
+                val key = item.optString("key", "")
+                val timestamp = item.optLong("timestamp", 0L)
+                if (key.isNotBlank() && timestamp > 0L) {
+                    result[key] = timestamp
+                }
+            }
+            result
+        } catch (_: Exception) {
+            result
+        }
+    }
+
+    private fun save(
+        prefs: android.content.SharedPreferences,
+        seen: Map<String, Long>
+    ) {
+        val array = JSONArray()
+        seen.forEach { (key, timestamp) ->
+            array.put(
+                JSONObject().apply {
+                    put("key", key)
+                    put("timestamp", timestamp)
+                }
+            )
+        }
+        prefs.edit()
+            .putString(KEY_SEEN, array.toString())
+            .commit()
     }
 }

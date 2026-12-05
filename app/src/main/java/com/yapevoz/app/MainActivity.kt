@@ -129,6 +129,23 @@ class MainActivity : AppCompatActivity() {
             updateVoiceControlsEnabled()
         }
 
+        binding.switchBusinessMode.setOnCheckedChangeListener { _, checked ->
+            if (updatingUi) return@setOnCheckedChangeListener
+            settings = if (checked) {
+                // Preset para negocios: frase corta, sin pitido, sin repetición y 1.3x.
+                settings.copy(
+                    businessMode = true,
+                    chimeEnabled = false,
+                    repeatAnnouncement = false,
+                    speechRate = 1.3f
+                )
+            } else {
+                settings.copy(businessMode = false)
+            }
+            repository.save(settings)
+            applySettingsToUi()
+        }
+
         binding.switchChime.setOnCheckedChangeListener { _, checked ->
             if (updatingUi) return@setOnCheckedChangeListener
             settings = settings.copy(chimeEnabled = checked)
@@ -185,6 +202,7 @@ class MainActivity : AppCompatActivity() {
         updatingUi = true
 
         binding.switchVoice.isChecked = settings.voiceEnabled
+        binding.switchBusinessMode.isChecked = settings.businessMode
         binding.switchChime.isChecked = settings.chimeEnabled
         binding.switchRepeat.isChecked = settings.repeatAnnouncement
         binding.switchUnknownName.isChecked = settings.announceWithoutName
@@ -206,6 +224,7 @@ class MainActivity : AppCompatActivity() {
         val enabled = settings.voiceEnabled
         binding.sliderVolume.isEnabled = enabled
         binding.sliderSpeed.isEnabled = enabled
+        binding.switchBusinessMode.isEnabled = enabled
         binding.switchChime.isEnabled = enabled
         binding.switchRepeat.isEnabled = enabled
         binding.switchUnknownName.isEnabled = enabled
@@ -323,7 +342,8 @@ class MainActivity : AppCompatActivity() {
                 val phrase = SpeechPhraseBuilder.build(
                     payment = payment,
                     repeatAnnouncement = settings.repeatAnnouncement,
-                    announceWithoutName = settings.announceWithoutName
+                    announceWithoutName = settings.announceWithoutName,
+                    businessMode = settings.businessMode
                 )
 
                 dialogBinding.textHelp.setTextColor(

@@ -90,6 +90,39 @@ object NumberToSpanish {
         }
     }
 
+    /**
+     * Versión corta para negocios con muchos yapeos seguidos:
+     * 25.50 -> "veinticinco con cincuenta"; 10.00 -> "diez soles".
+     */
+    fun amountInWordsCompact(cents: Long): String {
+        require(cents >= 0) { "El monto no puede ser negativo" }
+        val soles = cents / 100
+        val centimos = (cents % 100).toInt()
+
+        val solesText = when {
+            soles == 0L -> null
+            soles == 1L -> "un sol"
+            else -> "${apocopateLast(toWords(soles))} soles"
+        }
+
+        val centimosText = when {
+            centimos == 0 -> null
+            centimos == 1 -> "un céntimo"
+            else -> "${apocopateLast(toWords(centimos.toLong()))} céntimos"
+        }
+
+        return when {
+            solesText != null && centimosText != null -> {
+                val solesShort = solesText.removeSuffix(" soles")
+                val centimosShort = centimosText.removeSuffix(" céntimos")
+                "$solesShort con $centimosShort"
+            }
+            solesText != null -> solesText
+            centimosText != null -> centimosText
+            else -> "cero soles"
+        }
+    }
+
     /** "veintiuno" -> "veintiún", "treinta y uno" -> "treinta y un". */
     fun apocopateLast(words: String): String {
         return words

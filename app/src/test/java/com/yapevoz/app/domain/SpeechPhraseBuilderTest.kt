@@ -58,6 +58,18 @@ class SpeechPhraseBuilderTest {
     }
 
     @Test
+    fun `builds a compact phrase in business mode`() {
+        val phrase = SpeechPhraseBuilder.build(
+            payment = namedPayment,
+            repeatAnnouncement = false,
+            announceWithoutName = true,
+            businessMode = true
+        )
+
+        assertEquals("Yape de Juan Pérez, veinticinco con cincuenta.", phrase)
+    }
+
+    @Test
     fun `repeats the phrase when configured`() {
         val phrase = SpeechPhraseBuilder.build(
             payment = DetectedPayment("Ana", 500, "Recibiste S/ 5 de Ana"),

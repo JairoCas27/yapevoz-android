@@ -35,6 +35,8 @@ object SpeechController {
     private var audioFocusRequest: AudioFocusRequest? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var toneGenerator: ToneGenerator? = null
+    private var currentUtteranceId: String? = null
+    private var watchdog: Runnable? = null
 
     private data class Job(val text: String, val settings: AppSettings)
 
@@ -59,20 +61,20 @@ object SpeechController {
         created.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) = Unit
             override fun onDone(utteranceId: String?) {
-                mainHandler.post { finishCurrent() }
+                mainHandler.post { finishCurrent(utteranceId) }
             }
 
             @Deprecated("Deprecated in Java")
             override fun onError(utteranceId: String?) {
-                mainHandler.post { finishCurrent() }
+                mainHandler.post { finishCurrent(utteranceId) }
             }
 
             override fun onError(utteranceId: String?, errorCode: Int) {
-                mainHandler.post { finishCurrent() }
+                mainHandler.post { finishCurrent(utteranceId) }
             }
 
             override fun onStop(utteranceId: String?, interrupted: Boolean) {
-                mainHandler.post { finishCurrent() }
+                mainHandler.post { finishCurrent(utteranceId) }
             }
         })
         engine = created
@@ -89,6 +91,8 @@ object SpeechController {
                 // Nada que hacer.
             }
             engine = null
+            cancelWatchdog()
+            currentUtteranceId = null
             queue.clear()
             appContext?.let {
                 Toast.makeText(it, R.string.speech_unavailable, Toast.LENGTH_LONG).show()
@@ -172,12 +176,19 @@ object SpeechController {
 
         tts.setSpeechRate(job.settings.speechRate.coerceIn(0.7f, 1.3f))
         val utteranceId = "yapevoz-${System.nanoTime()}"
+        currentUtteranceId = utteranceId
 
         val speakNow = {
-            val result = tts.speak(job.text, TextToSpeech.QUEUE_FLUSH, params, utteranceId)
-            if (result != TextToSpeech.SUCCESS) {
-                Log.e(AppConfig.LOG_TAG, "speak() devolvió $result")
-                finishCurrent()
+            if (!speaking || currentUtteranceId != utteranceId) {
+                Unit
+            } else {
+                val result = tts.speak(job.text, TextToSpeech.QUEUE_FLUSH, params, utteranceId)
+                if (result != TextToSpeech.SUCCESS) {
+                    Log.e(AppConfig.LOG_TAG, "speak() devolvió $result")
+                    finishCurrent(utteranceId)
+                } else {
+                    scheduleWatchdog(utteranceId, job.text, job.settings.speechRate)
+                }
             }
         }
 
@@ -189,7 +200,10 @@ object SpeechController {
         }
     }
 
-    private fun finishCurrent() {
+    private fun finishCurrent(utteranceId: String? = null) {
+        if (utteranceId != null && utteranceId != currentUtteranceId) return
+        cancelWatchdog()
+        currentUtteranceId = null
         if (!speaking) return
         speaking = false
         abandonAudioFocus()
@@ -197,6 +211,34 @@ object SpeechController {
         if (queue.isNotEmpty()) {
             pump()
         }
+    }
+
+    /**
+     * Si el motor de voz no entrega onDone (fallo típico de algunos TTS), libera
+     * la cola para que un pago no deje bloqueados todos los siguientes.
+     */
+    private fun scheduleWatchdog(utteranceId: String, text: String, speechRate: Float) {
+        cancelWatchdog()
+        val rate = speechRate.coerceIn(0.7f, 1.3f)
+        val estimated = (text.length * 110L / rate).toLong() + 5_000L
+        val timeout = estimated.coerceIn(8_000L, 45_000L)
+        val runnable = Runnable {
+            if (currentUtteranceId != utteranceId) return@Runnable
+            Log.w(AppConfig.LOG_TAG, "El motor de voz no terminó a tiempo; se continúa la cola")
+            try {
+                engine?.stop()
+            } catch (_: Exception) {
+                // Nada que hacer.
+            }
+            finishCurrent(utteranceId)
+        }
+        watchdog = runnable
+        mainHandler.postDelayed(runnable, timeout)
+    }
+
+    private fun cancelWatchdog() {
+        watchdog?.let { mainHandler.removeCallbacks(it) }
+        watchdog = null
     }
 
     private fun playChime() {

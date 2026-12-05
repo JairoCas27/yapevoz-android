@@ -13,22 +13,33 @@ import com.yapevoz.app.data.RawNotificationStore
 import com.yapevoz.app.data.SettingsRepository
 import com.yapevoz.app.domain.SpeechPhraseBuilder
 import com.yapevoz.app.domain.YapeParser
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 
 class YapeNotificationListenerService : NotificationListenerService() {
 
     private lateinit var settingsRepository: SettingsRepository
+    private val notificationExecutor: ExecutorService = Executors.newSingleThreadExecutor()
 
     override fun onCreate() {
         super.onCreate()
         settingsRepository = SettingsRepository(this)
     }
 
+    override fun onDestroy() {
+        notificationExecutor.shutdown()
+        super.onDestroy()
+    }
+
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         val notification = sbn ?: return
-        try {
-            handleNotification(notification)
-        } catch (throwable: Throwable) {
-            Log.e(AppConfig.LOG_TAG, "Error procesando una notificación", throwable)
+        // Las ráfagas de yapeos se procesan en orden, sin bloquear el hilo principal.
+        notificationExecutor.execute {
+            try {
+                handleNotification(notification)
+            } catch (throwable: Throwable) {
+                Log.e(AppConfig.LOG_TAG, "Error procesando una notificación", throwable)
+            }
         }
     }
 
@@ -77,16 +88,27 @@ class YapeNotificationListenerService : NotificationListenerService() {
             return
         }
 
-        for (payment in payments) {
+        payments.forEachIndexed { index, payment ->
+            // La huella incluye la notificación original (key, hora y texto) y el pago
+            // dentro de ella. Así dos clientes distintos con el mismo nombre y monto
+            // no se descartan, pero una reentrega de la misma notificación sí.
             val dedupeKey = buildString {
                 append(sbn.packageName)
+                append('|')
+                append(sbn.key)
+                append('|')
+                append(sbn.postTime)
+                append('|')
+                append(text.hashCode())
+                append('|')
+                append(index)
                 append('|')
                 append(payment.senderName.orEmpty().lowercase())
                 append('|')
                 append(payment.amountCents)
             }
-            if (NotificationDeduplicator.isDuplicate(dedupeKey, DEDUPE_WINDOW_MS)) {
-                continue
+            if (NotificationDeduplicator.isDuplicate(this, dedupeKey, DEDUPE_WINDOW_MS)) {
+                return@forEachIndexed
             }
 
             PaymentHistoryStore.add(this, payment, sbn.packageName)
@@ -94,13 +116,14 @@ class YapeNotificationListenerService : NotificationListenerService() {
                 Intent(AppConfig.ACTION_PAYMENT_RECEIVED).setPackage(packageName)
             )
 
-            if (!settings.voiceEnabled) continue
+            if (!settings.voiceEnabled) return@forEachIndexed
 
             val phrase = SpeechPhraseBuilder.build(
                 payment = payment,
                 repeatAnnouncement = settings.repeatAnnouncement,
-                announceWithoutName = settings.announceWithoutName
-            ) ?: continue
+                announceWithoutName = settings.announceWithoutName,
+                businessMode = settings.businessMode
+            ) ?: return@forEachIndexed
 
             Log.i(AppConfig.LOG_TAG, "Aviso de voz: $phrase")
             SpeechController.speak(this, phrase, settings)
@@ -109,6 +132,6 @@ class YapeNotificationListenerService : NotificationListenerService() {
 
     companion object {
         private const val FRESHNESS_MS = 5 * 60 * 1000L
-        private const val DEDUPE_WINDOW_MS = 10_000L
+        private const val DEDUPE_WINDOW_MS = 10 * 60 * 1000L
     }
 }

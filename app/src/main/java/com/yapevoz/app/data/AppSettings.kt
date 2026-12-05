@@ -9,6 +9,7 @@ data class AppSettings(
     val chimeEnabled: Boolean = true,
     val repeatAnnouncement: Boolean = false,
     val announceWithoutName: Boolean = true,
+    val businessMode: Boolean = false,
     val keepAlive: Boolean = true,
     val watchedPackages: String = DEFAULT_PACKAGES
 ) {
@@ -39,6 +40,7 @@ class SettingsRepository(context: Context) {
             chimeEnabled = prefs.getBoolean(KEY_CHIME, true),
             repeatAnnouncement = prefs.getBoolean(KEY_REPEAT, false),
             announceWithoutName = prefs.getBoolean(KEY_ANNOUNCE_UNKNOWN, true),
+            businessMode = prefs.getBoolean(KEY_BUSINESS_MODE, false),
             keepAlive = prefs.getBoolean(KEY_KEEP_ALIVE, true),
             watchedPackages = prefs.getString(KEY_PACKAGES, AppSettings.DEFAULT_PACKAGES)
                 ?.takeIf { it.isNotBlank() }
@@ -54,6 +56,7 @@ class SettingsRepository(context: Context) {
             .putBoolean(KEY_CHIME, settings.chimeEnabled)
             .putBoolean(KEY_REPEAT, settings.repeatAnnouncement)
             .putBoolean(KEY_ANNOUNCE_UNKNOWN, settings.announceWithoutName)
+            .putBoolean(KEY_BUSINESS_MODE, settings.businessMode)
             .putBoolean(KEY_KEEP_ALIVE, settings.keepAlive)
             .putString(KEY_PACKAGES, settings.watchedPackages)
             .apply()
@@ -67,6 +70,7 @@ class SettingsRepository(context: Context) {
         private const val KEY_CHIME = "chime"
         private const val KEY_REPEAT = "repeat"
         private const val KEY_ANNOUNCE_UNKNOWN = "announce_unknown"
+        private const val KEY_BUSINESS_MODE = "business_mode"
         private const val KEY_KEEP_ALIVE = "keep_alive"
         private const val KEY_PACKAGES = "watched_packages"
     }

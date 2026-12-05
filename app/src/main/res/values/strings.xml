@@ -43,6 +43,8 @@
     <string name="voice_section_subtitle">Elige cómo quieres escuchar cada pago.</string>
     <string name="setting_voice">Voz activada</string>
     <string name="setting_voice_sub">Decir el nombre y el monto de cada yapeo.</string>
+    <string name="setting_business_mode">Modo negocio (avisos rápidos)</string>
+    <string name="setting_business_mode_sub">Frases cortas, sin pitido y voz rápida para muchos yapeos seguidos.</string>
     <string name="setting_volume">Volumen de la voz</string>
     <string name="setting_speed">Velocidad de la voz</string>
     <string name="volume_percent">%1$d%%</string>
