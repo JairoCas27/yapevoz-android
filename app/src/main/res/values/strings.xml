@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">YapeVoz</string>
+    <string name="notification_listener_label">YapeVoz · Lectura de notificaciones</string>
+    <string name="toolbar_subtitle">Avisos de voz en tiempo real</string>
+
+    <!-- Estado principal -->
+    <string name="status_title_listening">Escuchando yapeos en tiempo real</string>
+    <string name="status_detail_listening">YapeVoz leerá cada pago que llegue a tu Yape y dirá el nombre de la persona y el monto. Todo se procesa en tu teléfono.</string>
+    <string name="status_title_access_missing">Falta activar el acceso a notificaciones</string>
+    <string name="status_detail_access_missing">Sin este permiso, Android no permite leer las notificaciones de Yape. Actívalo en Ajustes y regresa a esta pantalla.</string>
+    <string name="status_title_keepalive">Acceso activo, sin modo segundo plano</string>
+    <string name="status_detail_keepalive">Activa “Mantener activo” para que Android no detenga el aviso de voz cuando cierres la app.</string>
+    <string name="status_title_battery">Acceso activo, batería con restricciones</string>
+    <string name="status_detail_battery">Quita la restricción de batería para que el servicio no se detenga cuando el teléfono esté inactivo.</string>
+    <string name="status_badge_active">ACTIVO</string>
+    <string name="status_badge_attention">ATENCIÓN</string>
+    <string name="status_badge_setup">CONFIGURAR</string>
+
+    <string name="action_activate_access">Activar acceso</string>
+    <string name="action_review_access">Revisar acceso</string>
+    <string name="action_battery_ok">Batería sin restricciones</string>
+    <string name="action_battery_restrict">Quitar restricción de batería</string>
+    <string name="action_open_yape">Abrir Yape</string>
+    <string name="action_help">Cómo mantenerlo activo</string>
+    <string name="action_diagnostic">Diagnóstico</string>
+    <string name="action_packages">Paquetes vigilados</string>
+    <string name="action_test">Probar con un texto de ejemplo</string>
+    <string name="action_view_history">Ver todo</string>
+    <string name="action_clear_history">Borrar historial</string>
+    <string name="action_copy">Copiar todo</string>
+    <string name="action_clear_logs">Limpiar registro</string>
+
+    <!-- Último pago -->
+    <string name="last_payment_title">ÚLTIMO PAGO</string>
+    <string name="last_payment_empty_amount">—</string>
+    <string name="last_payment_empty_name">Aún no se ha detectado ningún yapeo</string>
+    <string name="last_payment_empty_time">Haz una prueba con el botón de abajo</string>
+    <string name="last_payment_unknown_name">Nombre no detectado</string>
+
+    <!-- Ajustes -->
+    <string name="voice_section_title">Avisos de voz</string>
+    <string name="voice_section_subtitle">Elige cómo quieres escuchar cada pago.</string>
+    <string name="setting_voice">Voz activada</string>
+    <string name="setting_voice_sub">Decir el nombre y el monto de cada yapeo.</string>
+    <string name="setting_volume">Volumen de la voz</string>
+    <string name="setting_speed">Velocidad de la voz</string>
+    <string name="volume_percent">%1$d%%</string>
+    <string name="speed_multiplier">%1$.2fx</string>
+    <string name="setting_chime">Pitido antes de la voz</string>
+    <string name="setting_chime_sub">Un tono corto para llamar tu atención.</string>
+    <string name="setting_repeat">Repetir el aviso</string>
+    <string name="setting_repeat_sub">La frase se dice dos veces seguidas.</string>
+    <string name="setting_unknown_name">Avisar aunque no haya nombre</string>
+    <string name="setting_unknown_name_sub">Si Yape no incluye el nombre, igual se dice el monto.</string>
+    <string name="setting_keepalive">Mantener activo en segundo plano</string>
+    <string name="setting_keepalive_sub">Muestra una notificación fija y evita que Android detenga el servicio.</string>
+
+    <!-- Historial -->
+    <string name="history_section_title">Historial</string>
+    <string name="history_empty">Todavía no hay pagos guardados. Los yapeos detectados aparecerán aquí.</string>
+    <string name="history_count">Pagos guardados: %1$d</string>
+    <string name="history_screen_title">Historial de yapeos</string>
+    <string name="history_clear_confirm_title">¿Borrar historial?</string>
+    <string name="history_clear_confirm_message">Se eliminarán todos los pagos guardados en este teléfono. Esta acción no se puede deshacer.</string>
+    <string name="history_cleared">Historial borrado</string>
+    <string name="history_source">Notificación de %1$s</string>
+
+    <!-- Ayuda -->
+    <string name="help_section_title">Para que funcione siempre</string>
+    <string name="help_section_subtitle">Sigue estos pasos en tu teléfono.</string>
+    <string name="help_steps">1. Activa el acceso a notificaciones para YapeVoz.\n2. Permite las notificaciones de YapeVoz.\n3. Quita la restricción de batería.\n4. En Yape, activa las notificaciones y el sonido.\n5. Mantén YapeVoz abierto una vez y verifica que diga “Escuchando”.\n\nEn Xiaomi, Redmi o POCO: activa Autostart y pon Ahorro de batería en “Sin restricciones”.\nEn Huawei u Honor: permite la ejecución en segundo plano en Ajustes > Batería > Inicio de apps.\nEn Samsung: quita YapeVoz de “Apps en suspensión”.</string>
+    <string name="help_note">YapeVoz solo funciona si el teléfono recibe la notificación de Yape. No lee chats, SMS ni otras apps. No usa Internet ni envía datos a ningún servidor.</string>
+    <string name="privacy_note">Hecho para uso personal. No está afiliado a Yape ni a BCP. Revisa la política de Google Play antes de publicarlo.</string>
+
+    <!-- Diálogo de prueba -->
+    <string name="test_dialog_title">Probar el analizador</string>
+    <string name="test_dialog_hint">Texto de la notificación</string>
+    <string name="test_dialog_help">Pega el texto de una notificación de Yape. Se usará el mismo analizador que trabaja en tiempo real.</string>
+    <string name="test_dialog_button">Probar</string>
+    <string name="test_not_detected">No se detectó un yapeo en ese texto. Revisa que diga “Recibiste” y el monto.</string>
+    <string name="test_detected">Detectado: %1$s · %2$s\nSe dirá: %3$s</string>
+    <string name="test_no_phrase">no se dirá nada porque falta el nombre</string>
+    <string name="test_sample">Recibiste S/ 25.50 de Juan Pérez</string>
+
+    <!-- Paquetes -->
+    <string name="packages_dialog_title">Paquetes vigilados</string>
+    <string name="packages_dialog_help">Escribe un paquete por línea o separados por comas. Normalmente no necesitas cambiar esto. El paquete oficial de Yape es com.bcp.innovacxion.yapeapp.</string>
+    <string name="packages_input_hint">Paquetes separados por coma o salto de línea</string>
+    <string name="packages_saved">Lista de paquetes guardada</string>
+    <string name="packages_invalid">No se encontró ningún paquete válido. Se restauró la lista oficial.</string>
+
+    <!-- Diagnóstico -->
+    <string name="diagnostic_title">Diagnóstico de notificaciones</string>
+    <string name="diagnostic_empty">Todavía no se ha recibido ninguna notificación de Yape. Cuando llegue una, aparecerá aquí con su texto original.</string>
+    <string name="diagnostic_detected">Detectado: %1$d pago(s)</string>
+    <string name="diagnostic_not_detected">No interpretado</string>
+    <string name="diagnostic_copied">Registro copiado</string>
+    <string name="diagnostic_clear_confirm_title">¿Limpiar registro?</string>
+    <string name="diagnostic_clear_confirm_message">Se borrarán los textos de notificaciones guardados para diagnóstico.</string>
+    <string name="diagnostic_cleared">Registro limpiado</string>
+    <string name="diagnostic_help">Este registro sirve para revisar el texto exacto que envía Yape. No se comparte automáticamente con nadie.</string>
+
+    <!-- Permisos y avisos -->
+    <string name="notification_permission_title">Permite las notificaciones</string>
+    <string name="notification_permission_message">YapeVoz necesita mostrar una notificación fija para mantenerse activo en segundo plano. También puedes activarlo después en los ajustes de la app.</string>
+    <string name="battery_already_ok">La batería ya está sin restricciones para YapeVoz</string>
+    <string name="battery_dialog_title">Quitar restricción de batería</string>
+    <string name="battery_dialog_message">Android puede pausar el servicio cuando la pantalla está apagada. En la siguiente pantalla elige “Sin restricciones” o “Permitir”.</string>
+    <string name="battery_open_settings">Abrir ajustes</string>
+    <string name="yape_not_installed">No se encontró Yape en este teléfono</string>
+    <string name="access_settings_unavailable">No se pudo abrir los ajustes de acceso a notificaciones</string>
+    <string name="keepalive_started">Modo segundo plano activado</string>
+    <string name="keepalive_stopped">Modo segundo plano desactivado</string>
+    <string name="speech_unavailable">No se pudo iniciar el motor de voz. Instala o revisa el motor de texto a voz de Android.</string>
+    <string name="app_details_unavailable">No se pudieron abrir los ajustes de la app</string>
+    <string name="unknown_error">Ocurrió un error inesperado</string>
+    <string name="notification_channel_service_name">Servicio en segundo plano</string>
+    <string name="notification_channel_service_description">Mantiene YapeVoz escuchando los pagos de Yape.</string>
+    <string name="keepalive_notification_title">YapeVoz está activo</string>
+    <string name="keepalive_notification_text">Escuchando yapeos para avisarte por voz</string>
+    <string name="keepalive_notification_stop">Detener</string>
+    <string name="keepalive_notification_channel_low">Servicio activo</string>
+
+    <!-- Acciones generales -->
+    <string name="cancel">Cancelar</string>
+    <string name="accept">Aceptar</string>
+    <string name="save">Guardar</string>
+    <string name="close">Cerrar</string>
+    <string name="back">Volver</string>
+    <string name="open_settings">Abrir ajustes</string>
+</resources>

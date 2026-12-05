@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="yape_purple">#6A1B9A</color>
+    <color name="yape_purple_dark">#4A148C</color>
+    <color name="yape_purple_light">#F3E5F5</color>
+    <color name="yape_purple_soft">#EDE7F6</color>
+    <color name="yape_green">#1B7F4B</color>
+    <color name="yape_green_soft">#E3F4EB</color>
+    <color name="yape_amber">#A15C00</color>
+    <color name="yape_amber_soft">#FFF3E0</color>
+    <color name="yape_red">#B3261E</color>
+    <color name="yape_red_soft">#FDECEA</color>
+    <color name="text_primary">#1C1B1F</color>
+    <color name="text_secondary">#625B71</color>
+    <color name="text_muted">#7A7285</color>
+    <color name="surface_bg">#F8F5FC</color>
+    <color name="card_stroke">#E8E1EF</color>
+    <color name="white">#FFFFFF</color>
+    <color name="divider">#EFEAF3</color>
+    <color name="ic_launcher_background">#6A1B9A</color>
+</resources>

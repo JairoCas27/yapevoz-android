@@ -1,0 +1,296 @@
+package com.yapevoz.app.service
+
+import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
+import android.media.ToneGenerator
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.PowerManager
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import android.util.Log
+import android.widget.Toast
+import com.yapevoz.app.AppConfig
+import com.yapevoz.app.R
+import com.yapevoz.app.data.AppSettings
+import java.util.ArrayDeque
+import java.util.Locale
+
+/**
+ * Cola de voz compartida. Mantiene un solo motor TTS y habla un pago a la vez.
+ */
+object SpeechController {
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val queue = ArrayDeque<Job>()
+
+    private var engine: TextToSpeech? = null
+    private var initializing = false
+    private var ready = false
+    private var speaking = false
+    private var appContext: Context? = null
+    private var audioFocusRequest: AudioFocusRequest? = null
+    private var wakeLock: PowerManager.WakeLock? = null
+    private var toneGenerator: ToneGenerator? = null
+
+    private data class Job(val text: String, val settings: AppSettings)
+
+    fun speak(context: Context, text: String, settings: AppSettings) {
+        if (text.isBlank()) return
+        val application = context.applicationContext
+        mainHandler.post {
+            appContext = application
+            queue.addLast(Job(text, settings))
+            ensureInitialized(application)
+            pump()
+        }
+    }
+
+    private fun ensureInitialized(context: Context) {
+        if (engine != null || initializing) return
+
+        initializing = true
+        val created = TextToSpeech(context) { status ->
+            mainHandler.post { handleInitialized(status) }
+        }
+        created.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) = Unit
+            override fun onDone(utteranceId: String?) {
+                mainHandler.post { finishCurrent() }
+            }
+
+            @Deprecated("Deprecated in Java")
+            override fun onError(utteranceId: String?) {
+                mainHandler.post { finishCurrent() }
+            }
+
+            override fun onError(utteranceId: String?, errorCode: Int) {
+                mainHandler.post { finishCurrent() }
+            }
+
+            override fun onStop(utteranceId: String?, interrupted: Boolean) {
+                mainHandler.post { finishCurrent() }
+            }
+        })
+        engine = created
+    }
+
+    private fun handleInitialized(status: Int) {
+        initializing = false
+        if (status != TextToSpeech.SUCCESS) {
+            Log.e(AppConfig.LOG_TAG, "No se pudo iniciar TextToSpeech: $status")
+            ready = false
+            try {
+                engine?.shutdown()
+            } catch (_: Exception) {
+                // Nada que hacer.
+            }
+            engine = null
+            queue.clear()
+            appContext?.let {
+                Toast.makeText(it, R.string.speech_unavailable, Toast.LENGTH_LONG).show()
+            }
+            return
+        }
+
+        ready = true
+        configureLanguage()
+        pump()
+    }
+
+    private fun configureLanguage() {
+        val tts = engine ?: return
+
+        val candidates = listOf(
+            Locale("es", "PE"),
+            Locale("es", "US"),
+            Locale("es", "MX"),
+            Locale("es", "ES"),
+            Locale("es")
+        )
+
+        var languageSet = false
+        for (locale in candidates) {
+            try {
+                val availability = tts.isLanguageAvailable(locale)
+                if (availability >= TextToSpeech.LANG_AVAILABLE) {
+                    val result = tts.setLanguage(locale)
+                    if (result >= TextToSpeech.LANG_AVAILABLE) {
+                        languageSet = true
+                        break
+                    }
+                }
+            } catch (exception: Exception) {
+                Log.w(AppConfig.LOG_TAG, "Idioma no disponible: $locale", exception)
+            }
+        }
+
+        if (!languageSet) {
+            Log.w(AppConfig.LOG_TAG, "No se encontró una voz en español; se usará la voz por defecto")
+        }
+
+        try {
+            val bestVoice = tts.voices
+                ?.filter { it.locale.language.equals("es", ignoreCase = true) }
+                ?.minWithOrNull(
+                    compareBy<android.speech.tts.Voice> { it.isNetworkConnectionRequired }
+                        .thenByDescending { it.quality }
+                )
+            if (bestVoice != null) {
+                tts.voice = bestVoice
+            }
+        } catch (exception: Exception) {
+            Log.w(AppConfig.LOG_TAG, "No se pudo elegir una voz en español", exception)
+        }
+
+        tts.setPitch(1.0f)
+    }
+
+    private fun pump() {
+        if (!ready || speaking) return
+        val job = queue.pollFirst() ?: return
+        val tts = engine
+        if (tts == null) {
+            ready = false
+            return
+        }
+
+        speaking = true
+        acquireWakeLock()
+        requestAudioFocus()
+
+        val params = Bundle().apply {
+            putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, AudioManager.STREAM_MUSIC)
+            putFloat(
+                TextToSpeech.Engine.KEY_PARAM_VOLUME,
+                job.settings.volume.coerceIn(0.1f, 1.0f)
+            )
+        }
+
+        tts.setSpeechRate(job.settings.speechRate.coerceIn(0.7f, 1.3f))
+        val utteranceId = "yapevoz-${System.nanoTime()}"
+
+        val speakNow = {
+            val result = tts.speak(job.text, TextToSpeech.QUEUE_FLUSH, params, utteranceId)
+            if (result != TextToSpeech.SUCCESS) {
+                Log.e(AppConfig.LOG_TAG, "speak() devolvió $result")
+                finishCurrent()
+            }
+        }
+
+        if (job.settings.chimeEnabled) {
+            playChime()
+            mainHandler.postDelayed({ if (speaking) speakNow() }, 380L)
+        } else {
+            speakNow()
+        }
+    }
+
+    private fun finishCurrent() {
+        if (!speaking) return
+        speaking = false
+        abandonAudioFocus()
+        releaseWakeLock()
+        if (queue.isNotEmpty()) {
+            pump()
+        }
+    }
+
+    private fun playChime() {
+        try {
+            toneGenerator?.release()
+            val tone = ToneGenerator(AudioManager.STREAM_MUSIC, 70)
+            toneGenerator = tone
+            tone.startTone(ToneGenerator.TONE_PROP_BEEP, 120)
+            mainHandler.postDelayed({
+                try {
+                    tone.startTone(ToneGenerator.TONE_PROP_BEEP2, 140)
+                } catch (_: Exception) {
+                    // El tono ya terminó.
+                }
+            }, 150L)
+            mainHandler.postDelayed({
+                try {
+                    tone.release()
+                } catch (_: Exception) {
+                    // Nada que hacer.
+                }
+                if (toneGenerator === tone) {
+                    toneGenerator = null
+                }
+            }, 700L)
+        } catch (exception: Exception) {
+            Log.w(AppConfig.LOG_TAG, "No se pudo reproducir el pitido", exception)
+        }
+    }
+
+    private fun acquireWakeLock() {
+        val context = appContext ?: return
+        try {
+            val powerManager = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+                ?: return
+            @Suppress("WakelockTimeout")
+            val lock = powerManager
+                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "YapeVoz:speech")
+                .apply {
+                    setReferenceCounted(false)
+                    acquire(20_000L)
+                }
+            wakeLock = lock
+        } catch (exception: Exception) {
+            Log.w(AppConfig.LOG_TAG, "No se pudo adquirir el wake lock", exception)
+        }
+    }
+
+    private fun releaseWakeLock() {
+        try {
+            val lock = wakeLock
+            if (lock != null && lock.isHeld) {
+                lock.release()
+            }
+        } catch (_: Exception) {
+            // Nada que hacer.
+        }
+        wakeLock = null
+    }
+
+    private fun requestAudioFocus() {
+        val context = appContext ?: return
+        val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+            ?: return
+        try {
+            val attributes = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                .build()
+            val request = AudioFocusRequest.Builder(
+                AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK
+            )
+                .setAudioAttributes(attributes)
+                .setOnAudioFocusChangeListener { }
+                .setWillPauseWhenDucked(false)
+                .build()
+            audioManager.requestAudioFocus(request)
+            audioFocusRequest = request
+        } catch (exception: Exception) {
+            Log.w(AppConfig.LOG_TAG, "No se pudo pedir foco de audio", exception)
+        }
+    }
+
+    private fun abandonAudioFocus() {
+        val context = appContext
+        val request = audioFocusRequest
+        if (context != null && request != null) {
+            try {
+                val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+                audioManager?.abandonAudioFocusRequest(request)
+            } catch (_: Exception) {
+                // Nada que hacer.
+            }
+        }
+        audioFocusRequest = null
+    }
+}
