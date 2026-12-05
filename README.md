@@ -65,6 +65,16 @@ También puedes ver todas las versiones en
 | Avisar aunque no haya nombre | Si Yape no trae el nombre, igual dice el monto. |
 | Mantener activo en segundo plano | Servicio en primer plano para que Android no detenga la app. |
 
+### Modo negocio
+
+Para negocios con muchos yapeos seguidos, activa **Modo negocio (avisos rápidos)**. Usa frases
+cortas del tipo *“Yape de Juan Pérez, veinticinco con cincuenta”*, desactiva el pitido y la
+repetición, y pone la voz a 1.3x. Así la cola de voz puede seguir el ritmo de pagos frecuentes.
+
+La voz se reproduce de una en una. Si el volumen de pagos supera lo que el teléfono puede hablar
+(por ejemplo, decenas por minuto), ningún aviso de voz puede decirlos todos a la vez; en ese caso
+conviene usar el historial y el último pago en pantalla como respaldo.
+
 ### Fabricantes que cierran apps en segundo plano
 
 Además de quitar la restricción de batería, revisa:
