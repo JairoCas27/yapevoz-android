@@ -16,6 +16,7 @@ import android.widget.Toast
 import com.yapevoz.app.AppConfig
 import com.yapevoz.app.R
 import com.yapevoz.app.data.AppSettings
+import com.yapevoz.app.data.DiagnosticLog
 import java.util.ArrayDeque
 import java.util.Locale
 
@@ -37,6 +38,11 @@ object SpeechController {
     private var toneGenerator: ToneGenerator? = null
     private var currentUtteranceId: String? = null
     private var watchdog: Runnable? = null
+
+    @Volatile
+    private var status: String = "Sin iniciar"
+
+    fun statusText(): String = status
 
     private data class Job(
         val text: String,
@@ -71,8 +77,17 @@ object SpeechController {
         if (engine != null || initializing) return
 
         initializing = true
-        val created = TextToSpeech(context) { status ->
-            mainHandler.post { handleInitialized(status) }
+        status = "Iniciando motor de voz…"
+        val created = try {
+            TextToSpeech(context) { result ->
+                mainHandler.post { handleInitialized(result) }
+            }
+        } catch (throwable: Throwable) {
+            initializing = false
+            status = "No se pudo crear el motor de voz: ${throwable.message.orEmpty()}"
+            DiagnosticLog.add(context, status)
+            Log.e(AppConfig.LOG_TAG, status, throwable)
+            return
         }
         created.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) = Unit
@@ -96,10 +111,11 @@ object SpeechController {
         engine = created
     }
 
-    private fun handleInitialized(status: Int) {
+    private fun handleInitialized(result: Int) {
         initializing = false
-        if (status != TextToSpeech.SUCCESS) {
-            Log.e(AppConfig.LOG_TAG, "No se pudo iniciar TextToSpeech: $status")
+        if (result != TextToSpeech.SUCCESS) {
+            Log.e(AppConfig.LOG_TAG, "No se pudo iniciar TextToSpeech: $result")
+            status = "Error al iniciar el motor de voz (código $result)"
             ready = false
             try {
                 engine?.shutdown()
@@ -111,13 +127,28 @@ object SpeechController {
             currentUtteranceId = null
             queue.clear()
             appContext?.let {
+                DiagnosticLog.add(it, status)
                 Toast.makeText(it, R.string.speech_unavailable, Toast.LENGTH_LONG).show()
             }
             return
         }
 
         ready = true
+
+        try {
+            engine?.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build()
+            )
+        } catch (exception: Exception) {
+            Log.w(AppConfig.LOG_TAG, "No se pudieron fijar los atributos de audio", exception)
+        }
+
         configureLanguage()
+        status = "Listo: ${engine?.voice?.name ?: "voz por defecto"}"
+        appContext?.let { DiagnosticLog.add(it, "Motor de voz listo (${status.removePrefix("Listo: ")})") }
         pump()
     }
 
@@ -153,14 +184,18 @@ object SpeechController {
         }
 
         try {
+            // Solo voces locales: la app no usa Internet y una voz en línea puede
+            // quedar muda si el teléfono no tiene datos en ese momento.
             val bestVoice = tts.voices
-                ?.filter { it.locale.language.equals("es", ignoreCase = true) }
-                ?.minWithOrNull(
-                    compareBy<android.speech.tts.Voice> { it.isNetworkConnectionRequired }
-                        .thenByDescending { it.quality }
-                )
+                ?.filter {
+                    it.locale.language.equals("es", ignoreCase = true) &&
+                        !it.isNetworkConnectionRequired
+                }
+                ?.maxByOrNull { it.quality }
             if (bestVoice != null) {
                 tts.voice = bestVoice
+            } else {
+                Log.w(AppConfig.LOG_TAG, "No hay voces locales en español; se usa la voz por defecto")
             }
         } catch (exception: Exception) {
             Log.w(AppConfig.LOG_TAG, "No se pudo elegir una voz en español", exception)
@@ -202,6 +237,9 @@ object SpeechController {
                 val result = tts.speak(job.text, TextToSpeech.QUEUE_FLUSH, params, utteranceId)
                 if (result != TextToSpeech.SUCCESS) {
                     Log.e(AppConfig.LOG_TAG, "speak() devolvió $result; se reinicia el motor")
+                    appContext?.let {
+                        DiagnosticLog.add(it, "El motor de voz rechazó el aviso (código $result)")
+                    }
                     // Reintenta el mismo aviso una vez con un motor nuevo.
                     if (job.attempts < 1) {
                         queue.addFirst(job.copy(attempts = job.attempts + 1))
@@ -209,6 +247,7 @@ object SpeechController {
                     rebuildEngine()
                     finishCurrent(utteranceId)
                 } else {
+                    status = "Diciendo: ${job.text.take(70)}"
                     scheduleWatchdog(utteranceId, job.text, job.settings.speechRate)
                 }
             }
@@ -231,7 +270,11 @@ object SpeechController {
         engine = null
         ready = false
         initializing = false
-        appContext?.let { ensureInitialized(it) }
+        status = "Reiniciando motor de voz…"
+        appContext?.let {
+            DiagnosticLog.add(it, status)
+            ensureInitialized(it)
+        }
     }
 
     private fun finishCurrent(utteranceId: String? = null) {
@@ -259,6 +302,9 @@ object SpeechController {
         val runnable = Runnable {
             if (currentUtteranceId != utteranceId) return@Runnable
             Log.w(AppConfig.LOG_TAG, "El motor de voz no terminó a tiempo; se continúa la cola")
+            appContext?.let {
+                DiagnosticLog.add(it, "La voz no confirmó el final; se continúa con el siguiente pago")
+            }
             try {
                 engine?.stop()
             } catch (_: Exception) {

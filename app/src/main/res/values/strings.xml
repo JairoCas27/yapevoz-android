@@ -102,6 +102,24 @@
     <string name="diagnostic_clear_confirm_message">Se borrarán los textos de notificaciones guardados para diagnóstico.</string>
     <string name="diagnostic_cleared">Registro limpiado</string>
     <string name="diagnostic_help">Este registro sirve para revisar el texto exacto que envía Yape. No se comparte automáticamente con nadie.</string>
+    <string name="action_reconnect">Reconectar</string>
+    <string name="action_test_voice">Probar voz</string>
+    <string name="diagnostic_events_title">Eventos recientes</string>
+    <string name="diagnostic_events_empty">Todavía no hay eventos. Cuando llegue una notificación de Yape aparecerá aquí.</string>
+    <string name="diagnostic_raw_title">Texto de notificaciones recibidas</string>
+    <string name="diagnostic_status_access">Acceso a notificaciones: %1$s</string>
+    <string name="diagnostic_status_listener">Listener conectado: %1$s</string>
+    <string name="diagnostic_status_speech">Motor de voz: %1$s</string>
+    <string name="diagnostic_status_volume">Volumen multimedia: %1$d%%</string>
+    <string name="diagnostic_status_packages">Paquetes vigilados: %1$s</string>
+    <string name="diagnostic_status_none">ninguno</string>
+    <string name="diagnostic_on">SÍ</string>
+    <string name="diagnostic_off">NO</string>
+    <string name="diagnostic_reconnect_sent">Reconexión solicitada. Espera unos segundos.</string>
+    <string name="diagnostic_reconnect_failed">No se pudo solicitar la reconexión del listener.</string>
+    <string name="diagnostic_test_name">Cliente de prueba</string>
+    <string name="diagnostic_test_phrase">Prueba de voz de YapeVoz. Llegó un yapeo de Cliente de prueba por diez soles.</string>
+    <string name="diagnostic_test_started">Probando la voz. Si no la escuchas, sube el volumen multimedia.</string>
 
     <!-- Permisos y avisos -->
     <string name="notification_permission_title">Permite las notificaciones</string>

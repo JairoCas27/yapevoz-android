@@ -30,6 +30,7 @@ object NotificationTextExtractor {
             add(extras.getCharSequence(Notification.EXTRA_TEXT))
             add(extras.getCharSequence(Notification.EXTRA_BIG_TEXT))
             add(extras.getCharSequence(Notification.EXTRA_SUMMARY_TEXT))
+            add(extras.getCharSequence(Notification.EXTRA_INFO_TEXT))
 
             extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.forEach { add(it) }
 
@@ -54,6 +55,19 @@ object NotificationTextExtractor {
         } catch (exception: Exception) {
             Log.w(AppConfig.LOG_TAG, "No se pudo extraer el texto de la notificación", exception)
             ""
+        }
+    }
+
+    /** Título de la notificación, por si algunas versiones de Yape ponen ahí el nombre. */
+    fun extractTitle(sbn: StatusBarNotification): String? {
+        return try {
+            val extras = sbn.notification.extras
+            val title = extras.getCharSequence(Notification.EXTRA_TITLE)
+                ?: extras.getCharSequence(Notification.EXTRA_TITLE_BIG)
+                ?: extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)
+            title?.toString()?.trim()?.takeIf { it.isNotEmpty() }
+        } catch (_: Exception) {
+            null
         }
     }
 }

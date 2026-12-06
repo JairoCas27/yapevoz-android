@@ -35,6 +35,9 @@ class KeepAliveService : Service() {
                 startForeground(NOTIFICATION_ID, notification)
             }
             isRunning = true
+            // Deja el motor de voz listo desde que arranca el teléfono, para que
+            // el primer yapeo se escuche sin demora.
+            SpeechController.warmUp(this)
         } catch (throwable: Throwable) {
             Log.e(AppConfig.LOG_TAG, "No se pudo iniciar el servicio en primer plano", throwable)
             isRunning = false

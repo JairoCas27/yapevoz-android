@@ -163,6 +163,48 @@ class YapeParserTest {
     }
 
     @Test
+    fun `finds the name even when the title is prepended`() {
+        val payment = YapeParser.parse("Yape\nJuan Pérez te yapeó S/ 10").single()
+
+        assertEquals("Juan Pérez", payment.senderName)
+        assertEquals(1_000L, payment.amountCents)
+    }
+
+    @Test
+    fun `parses new business wording`() {
+        val payment = YapeParser.parse("¡Nuevo yapeo! Rosa Quispe te yapeó S/ 12.50")
+            .single()
+
+        assertEquals("Rosa Quispe", payment.senderName)
+        assertEquals(1_250L, payment.amountCents)
+    }
+
+    @Test
+    fun `lenient mode accepts a payment without the usual phrase`() {
+        val payment = YapeParser.parse("Yape\nAna Torres\nS/ 9.90", lenient = true).single()
+
+        assertEquals("Ana Torres", payment.senderName)
+        assertEquals(990L, payment.amountCents)
+    }
+
+    @Test
+    fun `lenient mode still rejects balance and promotions`() {
+        assertTrue(
+            YapeParser.parse("Tu saldo disponible es S/ 100.00", lenient = true).isEmpty()
+        )
+        assertTrue(
+            YapeParser.parse("Promoción: gana S/ 50.00", lenient = true).isEmpty()
+        )
+    }
+
+    @Test
+    fun `uses the title as name when the text has none`() {
+        assertEquals("María García", YapeParser.nameFromTitle("María García"))
+        assertNull(YapeParser.nameFromTitle("Yape"))
+        assertNull(YapeParser.nameFromTitle(null))
+    }
+
+    @Test
     fun `rejects notifications without an amount`() {
         assertTrue(YapeParser.parse("Recibiste un yapeo de Juan").isEmpty())
         assertTrue(YapeParser.parse("Yape").isEmpty())
