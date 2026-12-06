@@ -4,15 +4,11 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
-import android.os.Handler
 import android.os.IBinder
-import android.os.Looper
-import android.service.notification.NotificationListenerService
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -22,25 +18,6 @@ import com.yapevoz.app.R
 import com.yapevoz.app.data.SettingsRepository
 
 class KeepAliveService : Service() {
-
-    private val watchdogHandler = Handler(Looper.getMainLooper())
-    private val listenerWatchdog = object : Runnable {
-        override fun run() {
-            try {
-                // Si MIUI u otro fabricante mató el listener sin avisar, se pide
-                // la reconexión. Android la ignora si el acceso ya está activo.
-                NotificationListenerService.requestRebind(
-                    ComponentName(
-                        this@KeepAliveService,
-                        YapeNotificationListenerService::class.java
-                    )
-                )
-            } catch (exception: Exception) {
-                Log.w(AppConfig.LOG_TAG, "No se pudo verificar el listener", exception)
-            }
-            watchdogHandler.postDelayed(this, LISTENER_CHECK_MS)
-        }
-    }
 
     override fun onCreate() {
         super.onCreate()
@@ -58,8 +35,6 @@ class KeepAliveService : Service() {
                 startForeground(NOTIFICATION_ID, notification)
             }
             isRunning = true
-            watchdogHandler.removeCallbacks(listenerWatchdog)
-            watchdogHandler.postDelayed(listenerWatchdog, LISTENER_CHECK_MS)
         } catch (throwable: Throwable) {
             Log.e(AppConfig.LOG_TAG, "No se pudo iniciar el servicio en primer plano", throwable)
             isRunning = false
@@ -78,7 +53,6 @@ class KeepAliveService : Service() {
     }
 
     override fun onDestroy() {
-        watchdogHandler.removeCallbacks(listenerWatchdog)
         isRunning = false
         super.onDestroy()
     }
@@ -143,7 +117,6 @@ class KeepAliveService : Service() {
 
         private const val CHANNEL_ID = "yapevoz_service"
         private const val NOTIFICATION_ID = 1001
-        private const val LISTENER_CHECK_MS = 60_000L
 
         @Volatile
         var isRunning: Boolean = false

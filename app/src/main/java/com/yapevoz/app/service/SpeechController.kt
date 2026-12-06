@@ -38,7 +38,11 @@ object SpeechController {
     private var currentUtteranceId: String? = null
     private var watchdog: Runnable? = null
 
-    private data class Job(val text: String, val settings: AppSettings)
+    private data class Job(
+        val text: String,
+        val settings: AppSettings,
+        val attempts: Int = 0
+    )
 
     fun speak(context: Context, text: String, settings: AppSettings) {
         if (text.isBlank()) return
@@ -48,6 +52,18 @@ object SpeechController {
             queue.addLast(Job(text, settings))
             ensureInitialized(application)
             pump()
+        }
+    }
+
+    /**
+     * Inicializa el motor de voz con anticipación. Así el primer yapeo se
+     * escucha de inmediato y no se pierde mientras el motor arranca.
+     */
+    fun warmUp(context: Context) {
+        val application = context.applicationContext
+        mainHandler.post {
+            appContext = application
+            ensureInitialized(application)
         }
     }
 
@@ -159,6 +175,7 @@ object SpeechController {
         val tts = engine
         if (tts == null) {
             ready = false
+            appContext?.let { ensureInitialized(it) }
             return
         }
 
@@ -184,7 +201,12 @@ object SpeechController {
             } else {
                 val result = tts.speak(job.text, TextToSpeech.QUEUE_FLUSH, params, utteranceId)
                 if (result != TextToSpeech.SUCCESS) {
-                    Log.e(AppConfig.LOG_TAG, "speak() devolvió $result")
+                    Log.e(AppConfig.LOG_TAG, "speak() devolvió $result; se reinicia el motor")
+                    // Reintenta el mismo aviso una vez con un motor nuevo.
+                    if (job.attempts < 1) {
+                        queue.addFirst(job.copy(attempts = job.attempts + 1))
+                    }
+                    rebuildEngine()
                     finishCurrent(utteranceId)
                 } else {
                     scheduleWatchdog(utteranceId, job.text, job.settings.speechRate)
@@ -198,6 +220,18 @@ object SpeechController {
         } else {
             speakNow()
         }
+    }
+
+    private fun rebuildEngine() {
+        try {
+            engine?.shutdown()
+        } catch (_: Exception) {
+            // Nada que hacer.
+        }
+        engine = null
+        ready = false
+        initializing = false
+        appContext?.let { ensureInitialized(it) }
     }
 
     private fun finishCurrent(utteranceId: String? = null) {

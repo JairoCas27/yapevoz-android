@@ -27,8 +27,17 @@ class YapeNotificationListenerService : NotificationListenerService() {
     }
 
     override fun onDestroy() {
+        isConnected = false
         notificationExecutor.shutdown()
         super.onDestroy()
+    }
+
+    override fun onListenerConnected() {
+        super.onListenerConnected()
+        isConnected = true
+        Log.i(AppConfig.LOG_TAG, "Listener de notificaciones conectado")
+        // Prepara el motor de voz antes del primer yapeo para no perder el primero.
+        SpeechController.warmUp(this)
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
@@ -45,6 +54,8 @@ class YapeNotificationListenerService : NotificationListenerService() {
 
     override fun onListenerDisconnected() {
         super.onListenerDisconnected()
+        isConnected = false
+        Log.w(AppConfig.LOG_TAG, "Listener de notificaciones desconectado")
         try {
             requestRebind(ComponentName(this, YapeNotificationListenerService::class.java))
         } catch (exception: Exception) {
@@ -132,6 +143,14 @@ class YapeNotificationListenerService : NotificationListenerService() {
 
     companion object {
         private const val FRESHNESS_MS = 5 * 60 * 1000L
-        private const val DEDUPE_WINDOW_MS = 10 * 60 * 1000L
+
+        // La huella identifica la notificación exacta, así que basta una ventana
+        // corta para descartar reentregas. Una ventana larga podría silenciar un
+        // yapeo nuevo si Yape reutiliza la misma notificación.
+        private const val DEDUPE_WINDOW_MS = 60_000L
+
+        @Volatile
+        var isConnected: Boolean = false
+            private set
     }
 }
